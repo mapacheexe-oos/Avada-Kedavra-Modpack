@@ -1,9 +1,9 @@
 # Avada-Kedavra-Modpack
 Modpack oficial del servidor Minecraft Avada Kedavra
 
-## Avada Kedavra 4.1.0 — Forge 1.20.1
+## Avada Kedavra 4.5.0 — Forge 1.20.1
 
-[Descargar modpack](https://github.com/mapacheexe-oos/Avada-Kedavra-Modpack/releases/download/v4.1.0/Avada-Kedavra-4.1.0.zip)
+[Descargar modpack](https://github.com/mapacheexe-oos/Avada-Kedavra-Modpack/releases/download/4.5.0/Avada.Kedavra.4.5.0.zip)
 
 ### Lucky Block 13.0 (obligatorio)
 
