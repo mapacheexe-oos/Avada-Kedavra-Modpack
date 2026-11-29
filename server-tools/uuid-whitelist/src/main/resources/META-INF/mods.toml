@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+[[mods]]
+modId="arcadiawhitelist"
+version="1.0.0"
+displayName="Arcadia Whitelist"
+displayTest="IGNORE_SERVER_VERSION"
+description="Server-only exact offline UUID whitelist management."
+[[dependencies.arcadiawhitelist]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="SERVER"

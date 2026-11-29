@@ -1,0 +1,30 @@
+name: Compilar herramienta de whitelist de servidor
+on:
+  push:
+    paths:
+      - 'server-tools/uuid-whitelist/**'
+      - '.github/workflows/build-server-whitelist.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - run: gradle --no-daemon build
+        working-directory: server-tools/uuid-whitelist
+      - name: Publicar herramienta exclusiva del servidor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view server-whitelist-1.0.0 >/dev/null 2>&1 || gh release create server-whitelist-1.0.0 --title "Arcadia Whitelist (solo servidor)" --notes "Herramienta administrativa de UUID offline; no se incluye en el modpack de jugadores." --prerelease
+          gh release upload server-whitelist-1.0.0 server-tools/uuid-whitelist/build/libs/arcadia-whitelist-forge-1.20.1-1.0.0.jar --clobber
