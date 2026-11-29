@@ -21,6 +21,7 @@ jobs:
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out entrega.key 2>/dev/null
           openssl pkey -in entrega.key -pubout -out entrega.pem
           gh release create v4.1.0 --draft --title "Avada Kedavra 4.1.0" --notes "Cliente para Minecraft 1.20.1 con Forge 47.4.29. Importa el ZIP en CurseForge." entrega.pem
+          gh api --method PUT 'repos/{owner}/{repo}/contents/publicaciones/4.1.0.pem' -f message="Clave pública temporal para el ZIP" -f content="$(base64 -w0 entrega.pem)" >/dev/null
           for i in $(seq 1 150); do
             if gh api 'repos/{owner}/{repo}/contents/publicaciones/4.1.0.entrega' --jq '.content' > ciphertext.b64 2>/dev/null; then break; fi
             sleep 5
