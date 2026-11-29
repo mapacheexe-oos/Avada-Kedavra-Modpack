@@ -1,0 +1,75 @@
+name: Corregir modpack 4.1.0 definitivo
+on:
+  push:
+    paths: ['.github/workflows/corregir-410.yml']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar, verificar y reemplazar la publicación
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out entrega.key 2>/dev/null
+          openssl pkey -in entrega.key -pubout -out entrega.pem
+          gh api --method PUT 'repos/{owner}/{repo}/contents/publicaciones/4.1.0-final.pem' -f message="Clave temporal para corrección 4.1.0" -f content="$(base64 -w0 entrega.pem)" >/dev/null
+          for i in $(seq 1 80); do
+            if gh api 'repos/{owner}/{repo}/contents/publicaciones/4.1.0-final.entrega' --jq '.content' > ciphertext.b64 2>/dev/null; then break; fi
+            sleep 5
+          done
+          base64 -d ciphertext.b64 | base64 -d > entrega.bin
+          openssl pkeyutl -decrypt -inkey entrega.key -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in entrega.bin -out aes.key
+          gh api 'repos/{owner}/{repo}/contents/publicaciones/4.1.0-final.url' --jq '.content' | base64 -d | base64 -d > url.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass file:aes.key -in url.enc > urls.json
+          mkdir -p old new
+          gh release download v4.1.0 --pattern Avada-Kedavra-4.1.0.zip --dir old
+          unzip -tq old/Avada-Kedavra-4.1.0.zip
+          python - <<'PY'
+          import json, zipfile, pathlib, hashlib, subprocess
+          paths = [
+              ('netherdungeons-1.1.0-snapshot4.jar','8c38c859c7ec8e4c68a45b849c17465f43560a1517524cf5c26cb1aa081d6fd4'),
+              ('PhilipsRuins1.20.1-5.7.jar','5cdafaca61c34ad7e38aea13033fcb5e8cadc557226be4fbcc0743db2222fbe3'),
+              ('libraryferret-forge-1.20.1-4.0.0.jar','355f5000b56d6f355338bd494fcdb822f36e29cf9e3c27ebcc7720402a804510'),
+          ]
+          urls=json.load(open('urls.json'))
+          with zipfile.ZipFile('old/Avada-Kedavra-4.1.0.zip') as z:
+              manifest=json.loads(z.read('manifest.json'))
+              z.extractall('new')
+          root=pathlib.Path('new')
+          for name, digest in paths:
+              dest=root/'overrides'/'mods'/name
+              subprocess.run(['curl','--fail','--silent','--show-error','--location','--retry','2',urls[name],'-o',str(dest)],check=True)
+              assert hashlib.sha256(dest.read_bytes()).hexdigest()==digest, name+' SHA256 diferente'
+          mods=sorted((root/'overrides'/'mods').glob('*.jar'))
+          lines=[hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(root).as_posix()+'\n' for p in mods]
+          assert len(mods)==161, f'Cantidad JAR inesperada {len(mods)}'
+          assert hashlib.sha256(''.join(lines).encode()).hexdigest()=='7f362b7d3026dbc555b7db3937675e8434f089ced2bced0b0535142042e7ca45', 'Los JAR no coinciden exactamente con el ZIP del usuario'
+          assert manifest['version']=='4.1.0'
+          with zipfile.ZipFile('Avada-Kedavra-4.1.0.zip','w',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
+              for p in sorted(root.rglob('*')):
+                  if p.is_file(): z.write(p,p.relative_to(root).as_posix())
+          original_list=pathlib.Path('old/MODS-4.1.0.txt')
+          subprocess.run(['gh','release','download','v4.1.0','--pattern','MODS-4.1.0.txt','--dir','old'],check=True)
+          names=set(original_list.read_text().splitlines())
+          names.update(p.name for p in mods)
+          pathlib.Path('MODS-4.1.0.txt').write_text('\n'.join(sorted(names,key=str.casefold))+'\n')
+          digest=hashlib.file_digest(open('Avada-Kedavra-4.1.0.zip','rb'),'sha256').hexdigest()
+          pathlib.Path('resultado.json').write_text(json.dumps({'sha256':digest,'mods':len(names),'jars':len(mods),'version':'4.1.0','attempt':3,'jar_tree_sha256':'7f362b7d3026dbc555b7db3937675e8434f089ced2bced0b0535142042e7ca45'},indent=2)+'\n')
+          PY
+          unzip -tq Avada-Kedavra-4.1.0.zip
+          gh release upload v4.1.0 Avada-Kedavra-4.1.0.zip MODS-4.1.0.txt --clobber
+          for path in MODS-4.1.0.txt publicaciones/4.1.0.json; do
+            src="$path"
+            if [[ "$path" == publicaciones/* ]]; then src=resultado.json; fi
+            sha=$(gh api "repos/{owner}/{repo}/contents/$path" --jq '.sha')
+            gh api --method PUT "repos/{owner}/{repo}/contents/$path" -f message="Actualizar versión definitiva 4.1.0" -f sha="$sha" -f content="$(base64 -w0 "$src")" >/dev/null
+          done
+          gh api --method PUT 'repos/{owner}/{repo}/contents/publicaciones/4.1.0-final.ok.json' -f message="Confirmar ZIP definitivo publicado" -f content="$(base64 -w0 resultado.json)" >/dev/null
