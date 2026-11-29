@@ -1,5 +1,8 @@
 {
-  "sha256": "7f855b6da31369c4bf5209141dc6b471abc326bd688647c5a7194ea44f400669",
-  "mods": 159,
-  "attempt": 2
+  "sha256": "69af1a17602e2ad9b56a633c2d5526ce9d9564ab9c9cdfaad9b3e140d62e5933",
+  "mods": 162,
+  "jars": 161,
+  "version": "4.1.0",
+  "attempt": 3,
+  "jar_tree_sha256": "7f362b7d3026dbc555b7db3937675e8434f089ced2bced0b0535142042e7ca45"
 }
