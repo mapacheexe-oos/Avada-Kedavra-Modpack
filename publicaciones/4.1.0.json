@@ -1,8 +1,13 @@
 {
-  "sha256": "69af1a17602e2ad9b56a633c2d5526ce9d9564ab9c9cdfaad9b3e140d62e5933",
+  "sha256": "fa4dac951a24ea090f9792428086cc5d33bb09168ea864526a0468f25673ed37",
   "mods": 162,
   "jars": 161,
   "version": "4.1.0",
-  "attempt": 3,
-  "jar_tree_sha256": "7f362b7d3026dbc555b7db3937675e8434f089ced2bced0b0535142042e7ca45"
+  "attempt": 4,
+  "jar_tree_sha256": "7f362b7d3026dbc555b7db3937675e8434f089ced2bced0b0535142042e7ca45",
+  "luckyBlock": {
+    "projectID": 576825,
+    "fileID": 4817267,
+    "required": true
+  }
 }
