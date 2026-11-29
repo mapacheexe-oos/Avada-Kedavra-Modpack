@@ -1,0 +1,55 @@
+name: Verificar Lucky Block 13.0 obligatorio
+on:
+  push:
+    paths: ['.github/workflows/lucky-block-410.yml']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Revisar manifiesto y publicar instrucciones
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download v4.1.0 --pattern Avada-Kedavra-4.1.0.zip
+          python - <<'PY'
+          import json,zipfile,pathlib,hashlib
+          p=pathlib.Path('Avada-Kedavra-4.1.0.zip')
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              m=json.loads(z.read('manifest.json'))
+              old=m.get('files',[])
+              files=[x for x in old if x.get('projectID')!=576825]+[{'projectID':576825,'fileID':4817267,'required':True}]
+              m['files']=files
+              assert m['minecraft']['version']=='1.20.1'
+              instructions='Lucky Block 13.0 es obligatorio.\nImporta el ZIP con CurseForge. Si usas otro launcher, descarga https://www.curseforge.com/minecraft/mc-mods/lucky-block/files/4817267/download y coloca lucky-block-forge-1.20.1-13.0.jar en la carpeta mods.\n'
+              with zipfile.ZipFile('new.zip','w',zipfile.ZIP_DEFLATED,compresslevel=3) as out:
+                  for info in z.infolist():
+                      if info.filename not in ('manifest.json','INSTALAR-LUCKY-BLOCK.txt'):
+                          out.writestr(info,z.read(info))
+                  out.writestr('manifest.json',json.dumps(m,indent=2)+'\n')
+                  out.writestr('INSTALAR-LUCKY-BLOCK.txt',instructions)
+          pathlib.Path('new.zip').replace(p)
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              m=json.loads(z.read('manifest.json'))
+              assert {'projectID':576825,'fileID':4817267,'required':True} in m['files']
+          pathlib.Path('lucky-block.json').write_text(json.dumps({'projectID':576825,'fileID':4817267,'required':True,'sha256':hashlib.file_digest(p.open('rb'),'sha256').hexdigest()},indent=2)+'\n')
+          PY
+          gh release upload v4.1.0 Avada-Kedavra-4.1.0.zip --clobber
+          gh release view v4.1.0 --json body --jq .body > notes.txt
+          if ! grep -Fq '4817267/download' notes.txt; then
+            printf '\n\n## Lucky Block 13.0 (obligatorio)\nImporta el ZIP con CurseForge. Para otros launchers, [descarga el JAR oficial](https://www.curseforge.com/minecraft/mc-mods/lucky-block/files/4817267/download) y colócalo en la carpeta mods de la instancia.\n' >> notes.txt
+            gh release edit v4.1.0 --notes-file notes.txt
+          fi
+          gh api 'repos/{owner}/{repo}/contents/publicaciones/4.1.0.json' --jq '.content' | base64 -d > meta.json
+          jq --slurpfile lucky lucky-block.json '.sha256=$lucky[0].sha256 | .attempt=4 | .luckyBlock={projectID:576825,fileID:4817267,required:true}' meta.json > updated.json
+          sha=$(gh api 'repos/{owner}/{repo}/contents/publicaciones/4.1.0.json' --jq .sha)
+          gh api --method PUT 'repos/{owner}/{repo}/contents/publicaciones/4.1.0.json' -f message="Verificar Lucky Block obligatorio y SHA256 actualizado" -f sha="$sha" -f content="$(base64 -w0 updated.json)" >/dev/null
+          gh api --method PUT 'repos/{owner}/{repo}/contents/publicaciones/4.1.0-lucky.ok.json' -f message="Confirmar publicación con Lucky Block oficial obligatorio" -f content="$(base64 -w0 lucky-block.json)" >/dev/null
